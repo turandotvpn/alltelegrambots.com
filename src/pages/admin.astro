@@ -1,0 +1,100 @@
+---
+// Админ-модерация 2026.
+import Layout from "../layouts/Layout.astro";
+import { pool } from "../core/db/index.js";
+import { userFromSessionToken, tokenFromCookies } from "../core/auth/service.js";
+import { avatarUrl, initials, displayName } from "../lib/bot-card.ts";
+
+const user = await userFromSessionToken(tokenFromCookies(Astro.request.headers.get("cookie")));
+const { rows: subs } = user?.isAdmin
+  ? await pool.query(`
+      select s.*, u.username as tg_username, u.first_name as tg_first_name, coalesce(b.verification_status,'not_in_catalog') as bot_status
+      from bot_submissions s left join users u on u.id = s.user_id
+      left join bots b on b.username = s.username
+      order by s.status = 'pending' desc, s.created_at desc limit 100
+    `)
+  : { rows: [] };
+
+const pendingCount = subs.filter((s) => s.status === "pending").length;
+---
+
+<Layout title="Модерация — AllTelegramBots">
+  {user?.isAdmin ? (
+    <>
+      <h1 class="page-title">Модерация {pendingCount > 0 && <span class="pending-badge">{pendingCount} новых</span>}</h1>
+      <div class="subs">
+        {subs.map((s) => (
+          <div class={`card sub-card ${s.status !== "pending" ? "reviewed" : ""}`} data-id={s.id}>
+            <div class="bot-row">
+              <div class="bot-avatar sm">
+                <img src={avatarUrl(s.username)} alt="" loading="lazy" onerror={`this.remove(); this.parentElement.textContent='${initials(displayName(s.name, s.username))}';`} />
+              </div>
+              <div style="flex:1">
+                <div class="bot-name">{s.name || displayName(null, s.username)}</div>
+                <div class="bot-username">@{s.username}</div>
+              </div>
+              <div class="sub-status">
+                {s.status === "pending" && <span class="badge" style="color:var(--gold); border-color:rgba(255,201,92,.4)">⏳ на модерации</span>}
+                {s.status === "approved" && <span class="badge ok">✓ одобрено</span>}
+                {s.status === "rejected" && <span class="badge no">✗ отклонено</span>}
+              </div>
+            </div>
+            {s.description && <p class="desc">{s.description}</p>}
+            <div class="meta">
+              <span class="badge">от {s.tg_first_name ?? (s.tg_username ? `@${s.tg_username}` : `tg:${s.user_id}`)}</span>
+              <span class="badge">{s.category ?? "без категории"}</span>
+              <span class="badge">{s.bot_status === "bot" ? "бот подтверждён" : s.bot_status === "not_in_catalog" ? "нет в базе" : s.bot_status}</span>
+            </div>
+            {s.status === "pending" && (
+              <div class="actions">
+                <button class="btn-cta approve" type="button">✓ Одобрить</button>
+                <button class="btn-ghost reject" type="button">✗ Отклонить</button>
+              </div>
+            )}
+          </div>
+        ))}
+        {subs.length === 0 && <div class="empty">Заявок пока нет.</div>}
+      </div>
+    </>
+  ) : (
+    <div class="empty" style="padding-top:4rem">
+      🔒 Доступ только для администраторов.<br /><a href="/login" style="display:inline-flex;margin-top:1rem" class="btn-open">Войти</a>
+    </div>
+  )}
+</Layout>
+
+<style>
+  .page-title { font-size: 1.9rem; font-weight: 900; margin: 1rem 0 1.4rem; display:flex; align-items:center; gap:0.8rem; }
+  .pending-badge {
+    background: rgba(255,201,92,.14); color: var(--gold); font-size: 0.85rem;
+    padding: 0.25rem 0.8rem; border-radius: 999px; border: 1px solid rgba(255,201,92,.35);
+  }
+  .subs { display: grid; gap: 1rem; max-width: 760px; }
+  .sub-card.reviewed { opacity: 0.65; }
+  .sub-status { flex-shrink: 0; }
+  .badge.ok { color: var(--green); border-color: rgba(67,232,141,.3); }
+  .badge.no { color: var(--red); border-color: rgba(255,107,107,.3); }
+  .actions { display: flex; gap: 0.7rem; }
+  .bot-avatar.sm { width: 46px; height: 46px; border-radius: 12px; font-size: 0.95rem; }
+</style>
+
+<script>
+  document.querySelectorAll(".sub-card").forEach((row) => {
+    const id = (row as HTMLElement).dataset.id;
+    row?.querySelector(".approve")?.addEventListener("click", () => moderate(id, "approve", row));
+    row?.querySelector(".reject")?.addEventListener("click", () => moderate(id, "reject", row));
+  });
+  async function moderate(id: string | undefined, action: string, row: Element) {
+    if (!id) return;
+    const res = await fetch(`/api/admin/submissions/${id}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    if (res.ok) location.reload();
+    else {
+      const data = await res.json();
+      alert(data.error ?? "error");
+    }
+  }
+</script>

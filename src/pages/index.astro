@@ -1,0 +1,127 @@
+---
+// Главная 2026: hero + лента «Выбор редакции» + категории + статистика.
+import Layout from "../layouts/Layout.astro";
+import { pool } from "../core/db/index.js";
+import { avatarUrl, initials, displayName, cleanDescription } from "../lib/bot-card.ts";
+
+const { rows: stats } = await pool.query(`
+  select
+    (select count(*) from bots where verification_status='bot') as total,
+    (select count(*) from bots where verification_status='bot' and first_seen_at > now() - interval '7 days') as new_week,
+    (select count(*) from bots where verification_status='bot' and category is not null and category <> 'Unknown') as categorized
+`);
+
+const { rows: editorial } = await pool.query(`
+  select username, name, coalesce(description, editorial_note, '') as descr, category
+  from bots where is_editorial = true and verification_status = 'bot'
+  order by editorial_position nulls last, id limit 14
+`);
+
+const { rows: categories } = await pool.query(`
+  select category, count(*)::int as n from bots
+  where verification_status='bot' and category is not null and category <> 'Unknown'
+  group by category order by count(*) desc limit 10
+`);
+
+const s = stats[0]!;
+---
+
+<Layout title="AllTelegramBots — каталог Telegram-ботов" description="Открытый каталог проверенных Telegram-ботов: ИИ, музыка, фильмы, VPN, модерация. Все записи верифицированы через Telegram.">
+  <section class="hero">
+    <div class="hero-badge">🤖 Открытый каталог · все боты проверены</div>
+    <h1 class="hero-title">Лучшие Telegram-боты<br />в одном каталоге</h1>
+    <p class="hero-sub">
+      <b>{s.total.toLocaleString("ru-RU")}</b> подтверждённых ботов · +{s.new_week.toLocaleString("ru-RU")} за неделю ·
+      каждый username проверен через Telegram перед публикацией. Найди бота для любой задачи — от ИИ-ассистентов до скачивания видео.
+    </p>
+    <div class="hero-actions">
+      <a class="btn-cta btn-lg" href="/catalog">Смотреть каталог →</a>
+      <a class="btn-outline btn-lg" href="/submit">Добавить своего бота</a>
+    </div>
+    <div class="hero-stats">
+      <div class="stat"><div class="stat-num">{s.total.toLocaleString("ru-RU")}</div><div class="stat-label">ботов в базе</div></div>
+      <div class="stat"><div class="stat-num">+{s.new_week.toLocaleString("ru-RU")}</div><div class="stat-label">найдено за неделю</div></div>
+      <div class="stat"><div class="stat-num">{s.categorized.toLocaleString("ru-RU")}</div><div class="stat-label">распределено по категориям</div></div>
+    </div>
+  </section>
+
+  {editorial.length > 0 && (
+    <section>
+      <h2 class="section">⭐ Выбор редакции <span class="section-count">{editorial.length}</span></h2>
+      <div class="grid">
+        {editorial.map((b) => (
+          <article class="card editorial reveal">
+            <div class="bot-row">
+              <div class="bot-avatar">
+                <img src={avatarUrl(b.username)} alt="" loading="lazy" onerror={`this.remove(); this.parentElement.textContent='${initials(displayName(b.name, b.username))}';`} />
+              </div>
+              <div>
+                <div class="bot-name">{displayName(b.name, b.username)}</div>
+                <div class="bot-username">@{b.username}</div>
+              </div>
+            </div>
+            <p class="desc">{cleanDescription(b.descr, b.username) || "Описание появится после проверки."}</p>
+            <div class="meta">
+              <span class="badge-editorial">★ Выбор редакции</span>
+              {b.category && b.category !== "Unknown" && <span class="badge cat">{b.category}</span>}
+            </div>
+            <a class="btn-open" href={`https://t.me/${b.username}`}>
+              Открыть в Telegram
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.17 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/></svg>
+            </a>
+          </article>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {categories.length > 0 && (
+    <section>
+      <h2 class="section">📂 Разделы</h2>
+      <div class="cat-grid">
+        {categories.map((c) => (
+          <a class="cat-card reveal" href={`/catalog?category=${encodeURIComponent(c.category)}`}>
+            <span class="cat-name">{c.category}</span>
+            <span class="cat-n">{c.n}</span>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
+</Layout>
+
+<style>
+  .hero { padding: 1.6rem 0 0.4rem; }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 999px; padding: 0.35rem 1rem; font-size: 0.85rem; color: var(--muted);
+    backdrop-filter: blur(10px);
+  }
+  .hero-actions { display: flex; gap: 0.9rem; flex-wrap: wrap; margin-bottom: 1.6rem; }
+  .btn-lg { padding: 0.75rem 1.5rem; font-size: 1rem; border-radius: 14px; }
+  .btn-outline {
+    display: inline-flex; align-items: center;
+    background: none; border: 1px solid var(--border-bright); color: var(--text) !important;
+    text-decoration: none; font-weight: 700; transition: all .15s;
+  }
+  .btn-outline:hover { background: rgba(120,165,255,0.08); }
+  .hero-stats { display: flex; gap: 2.4rem; flex-wrap: wrap; padding: 1.1rem 0; }
+  .stat-num { font-size: 1.9rem; font-weight: 900; letter-spacing: -0.02em;
+    background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .stat-label { color: var(--muted); font-size: 0.85rem; }
+
+  .cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.8rem; }
+  .cat-card {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 0.9rem 1.1rem; text-decoration: none;
+    backdrop-filter: blur(12px); transition: transform .15s, border-color .15s;
+  }
+  .cat-card:hover { transform: translateY(-2px); border-color: var(--border-bright); }
+  .cat-name { font-weight: 650; color: var(--text); font-size: 0.95rem; }
+  .cat-n {
+    background: rgba(120,165,255,0.14); color: #9db4ff; font-weight: 700; font-size: 0.82rem;
+    padding: 0.15rem 0.6rem; border-radius: 999px;
+  }
+</style>

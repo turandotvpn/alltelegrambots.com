@@ -1,0 +1,42 @@
+---
+// Discovery jobs: queue state, progress, errors.
+import { pool } from "../core/db/index.js";
+
+const { rows: jobs } = await pool.query(`
+  select id, job_type, status, attempts, max_attempts, processed_count, cursor, error,
+         started_at, finished_at
+  from discovery_jobs order by id desc limit 100
+`);
+// connection stays pooled for SSR reuse
+const fmt = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 16).replace("T", " ") : "—");
+---
+
+<html>
+  <head>
+    <meta charset="utf-8" /><title>TBDE — Jobs</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 2rem; background: #0e1621; color: #e6ecf0; }
+      table { width: 100%; border-collapse: collapse; }
+      td, th { padding: 0.4rem 0.6rem; border-bottom: 1px solid #22303c; text-align: left; font-size: 0.85rem; }
+      a { color: #2ea6ff; text-decoration: none; }
+      .queued { color: #f5c26b; } .running { color: #2ea6ff; } .done { color: #6ee7a0; } .failed { color: #f87162; }
+    </style>
+  </head>
+  <body>
+    <h1>Discovery jobs</h1>
+    <nav><a href="/">Dashboard</a> · <a href="/bots">Bots</a> · <a href="/sources">Sources</a> · <a href="/jobs">Jobs</a></nav>
+    <table>
+      <tr><th>ID</th><th>Type</th><th>Status</th><th>Attempts</th><th>Processed</th><th>Cursor</th><th>Started</th><th>Finished</th><th>Error</th></tr>
+      {jobs.map((j) => (
+        <tr>
+          <td>{j.id}</td><td>{j.job_type}</td>
+          <td class={j.status}>{j.status}</td>
+          <td>{j.attempts}/{j.max_attempts}</td>
+          <td>{j.processed_count}</td><td>{j.cursor ?? "—"}</td>
+          <td>{fmt(j.started_at)}</td><td>{fmt(j.finished_at)}</td>
+          <td>{j.error ?? ""}</td>
+        </tr>
+      ))}
+    </table>
+  </body>
+</html>

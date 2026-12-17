@@ -1,0 +1,281 @@
+---
+// Дизайн-система 2026: glassmorphism, градиентные акценты, тёмная тема.
+// Общий layout для всех страниц каталога.
+import { userFromSessionToken, tokenFromCookies } from "../core/auth/service.js";
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description } = Astro.props;
+const user = await userFromSessionToken(tokenFromCookies(Astro.request.headers.get("cookie")));
+const isAdmin = user?.isAdmin ?? false;
+---
+
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>" />
+  </head>
+  <body>
+    <div class="bg-glow" aria-hidden="true">
+      <div class="glow glow-1"></div>
+      <div class="glow glow-2"></div>
+      <div class="glow glow-3"></div>
+    </div>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="/">
+          <span class="brand-mark">AT</span>
+          <span class="brand-text">AllTelegram<b>Bots</b></span>
+        </a>
+        <nav class="nav">
+          <a href="/catalog">Каталог</a>
+          <a href="/catalog?editorial=1">Выбор редакции</a>
+          <a href="/submit">Добавить бота</a>
+        </nav>
+        <div class="auth-zone">
+          {user ? (
+            <>
+              {isAdmin && <a class="nav-admin" href="/admin">⚙ Модерация</a>}
+              <span class="user-chip">
+                {user.photoUrl && <img src={user.photoUrl} alt="" width="22" height="22" />}
+                <span>{user.firstName ?? user.username ?? "user"}</span>
+              </span>
+              <form method="POST" action="/api/auth/logout" class="inline">
+                <button class="btn-ghost" type="submit" title="Выйти">⏻</button>
+              </form>
+            </>
+          ) : (
+            <a class="btn-cta" href="/login">Войти через Telegram</a>
+          )}
+        </div>
+      </div>
+    </header>
+
+    <main class="page">
+      <slot />
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <span>© 2026 AllTelegramBots — открытый каталог Telegram-ботов</span>
+        <span class="footer-links">
+          <a href="/catalog">Каталог</a> · <a href="/submit">Добавить бота</a> · <a href="/api/stats">API</a>
+        </span>
+      </div>
+    </footer>
+
+    <script is:inline>
+      // Плавное появление карточек при скролле (IntersectionObserver, 2026 baseline)
+      const io = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) { e.target.classList.add("in-view"); io.unobserve(e.target); }
+        }
+      }, { threshold: 0.08 });
+      document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500&display=swap");
+
+  :root {
+    --bg: #07090f;
+    --bg-2: #0b0f18;
+    --panel: rgba(21, 28, 42, 0.55);
+    --panel-solid: #121826;
+    --border: rgba(120, 145, 190, 0.16);
+    --border-bright: rgba(120, 165, 255, 0.35);
+    --text: #eef2fb;
+    --muted: #93a1bd;
+    --accent: #4f8dff;
+    --accent-2: #9d5cff;
+    --gold: #ffc95c;
+    --green: #43e88d;
+    --red: #ff6b6b;
+    --grad: linear-gradient(120deg, #4f8dff 0%, #9d5cff 55%, #ff5ce1 100%);
+    --radius: 18px;
+    --radius-sm: 12px;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+    font-size: 16px; line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Фоновые градиентные пятна */
+  .bg-glow { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .glow { position: absolute; border-radius: 50%; filter: blur(120px); opacity: 0.32; }
+  .glow-1 { width: 560px; height: 560px; top: -180px; left: -120px; background: #2a5cff; }
+  .glow-2 { width: 480px; height: 480px; top: 30%; right: -160px; background: #7d3cff; }
+  .glow-3 { width: 420px; height: 420px; bottom: -160px; left: 35%; background: #b03cff; opacity: 0.18; }
+
+  /* ── Топбар ─────────────────────────────── */
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    background: rgba(9, 12, 20, 0.72);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1180px; margin: 0 auto; padding: 0.7rem 1.4rem;
+    display: flex; align-items: center; gap: 1.6rem; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 0.65rem; text-decoration: none; color: var(--text); }
+  .brand-mark {
+    width: 38px; height: 38px; border-radius: 12px; background: var(--grad);
+    display: grid; place-items: center; font-weight: 900; font-size: 0.9rem; color: #fff;
+    box-shadow: 0 4px 18px rgba(110, 90, 255, 0.45);
+  }
+  .brand-text { font-weight: 800; font-size: 1.05rem; letter-spacing: -0.02em; }
+  .brand-text b { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .nav { display: flex; gap: 1.3rem; flex: 1; }
+  .nav a { color: var(--muted); text-decoration: none; font-weight: 550; font-size: 0.93rem; transition: color .15s; }
+  .nav a:hover { color: var(--text); }
+  .auth-zone { display: flex; align-items: center; gap: 0.7rem; }
+  .user-chip {
+    display: inline-flex; align-items: center; gap: 0.45rem;
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 0.3rem 0.75rem; border-radius: 999px; font-size: 0.86rem;
+  }
+  .user-chip img { border-radius: 50%; }
+  .nav-admin { color: var(--gold) !important; font-weight: 600 !important; }
+  .btn-cta {
+    background: var(--grad); color: #fff !important; text-decoration: none;
+    padding: 0.5rem 1.05rem; border-radius: 12px; font-weight: 700; font-size: 0.9rem;
+    box-shadow: 0 4px 20px rgba(110, 90, 255, 0.35); transition: transform .15s, box-shadow .15s;
+  }
+  .btn-cta:hover { transform: translateY(-1px); box-shadow: 0 6px 26px rgba(110, 90, 255, 0.5); }
+  .btn-ghost {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    padding: 0.4rem 0.7rem; border-radius: 10px; cursor: pointer; font-size: 0.85rem;
+    transition: all .15s;
+  }
+  .btn-ghost:hover { color: var(--text); border-color: var(--border-bright); }
+
+  /* ── Основная сетка ─────────────────────── */
+  .page { max-width: 1180px; margin: 0 auto; padding: 2rem 1.4rem 3rem; min-height: 60vh; }
+
+  h1.hero-title {
+    font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 900; letter-spacing: -0.03em;
+    line-height: 1.08; margin: 1.2rem 0 0.6rem;
+    background: linear-gradient(120deg, #fff 30%, #9db4ff 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero-sub { color: var(--muted); font-size: 1.05rem; max-width: 640px; margin: 0 0 2rem; }
+
+  h2.section {
+    font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em;
+    margin: 2.6rem 0 1rem; display: flex; align-items: center; gap: 0.6rem;
+  }
+  .section-count { color: var(--muted); font-weight: 600; font-size: 0.95rem; }
+
+  /* ── Glass-карточки ─────────────────────── */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); gap: 1.1rem; }
+  .card {
+    position: relative;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.15rem;
+    display: flex; flex-direction: column; gap: 0.65rem;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+  }
+  .card:hover { transform: translateY(-3px); border-color: var(--border-bright); box-shadow: 0 14px 40px rgba(40, 60, 120, 0.35); }
+
+  .reveal { opacity: 0; transform: translateY(14px); transition: opacity .45s ease, transform .45s ease; }
+  .reveal.in-view { opacity: 1; transform: none; }
+
+  /* ── Редакционный пик ───────────────────── */
+  .card.editorial {
+    background: linear-gradient(160deg, rgba(255, 201, 92, 0.10), rgba(21, 28, 42, 0.6) 45%);
+    border-color: rgba(255, 201, 92, 0.38);
+  }
+  .card.editorial::before {
+    content: ""; position: absolute; inset: -1px; border-radius: var(--radius);
+    padding: 1px; background: linear-gradient(140deg, rgba(255,201,92,.55), transparent 40%, rgba(255,92,225,.4));
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none;
+  }
+  .badge-editorial {
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    background: linear-gradient(120deg, rgba(255,201,92,.22), rgba(255,120,220,.18));
+    border: 1px solid rgba(255, 201, 92, 0.4);
+    color: var(--gold); font-size: 0.72rem; font-weight: 700;
+    padding: 0.18rem 0.6rem; border-radius: 999px; letter-spacing: 0.02em;
+  }
+
+  /* ── Аватар бота ────────────────────────── */
+  .bot-row { display: flex; gap: 0.8rem; align-items: center; }
+  .bot-avatar {
+    width: 52px; height: 52px; border-radius: 14px; flex-shrink: 0;
+    background: var(--grad); display: grid; place-items: center;
+    font-weight: 800; font-size: 1.1rem; color: #fff;
+  }
+  .bot-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+  .bot-name { font-weight: 700; font-size: 1rem; line-height: 1.25; }
+  .bot-username { color: var(--muted); font-size: 0.82rem; font-family: "JetBrains Mono", monospace; }
+
+  .card .desc { color: var(--muted); font-size: 0.88rem; line-height: 1.5; flex: 1; }
+  .card .meta { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+  .badge {
+    background: rgba(120, 145, 190, 0.12); border: 1px solid var(--border);
+    color: var(--muted); font-size: 0.72rem; font-weight: 600;
+    padding: 0.16rem 0.55rem; border-radius: 999px;
+  }
+  .badge.cat { color: #9db4ff; border-color: rgba(120, 165, 255, 0.3); }
+
+  .btn-open {
+    display: flex; align-items: center; justify-content: center; gap: 0.45rem;
+    background: var(--grad); color: #fff !important; text-decoration: none;
+    padding: 0.55rem; border-radius: var(--radius-sm); font-weight: 700; font-size: 0.9rem;
+    transition: filter .15s, transform .15s;
+  }
+  .btn-open:hover { filter: brightness(1.12); transform: translateY(-1px); }
+  .btn-open.btn-outline { background: none; border: 1px solid var(--border-bright); }
+
+  /* ── Формы/таблицы ──────────────────────── */
+  input, select, textarea {
+    background: rgba(13, 18, 30, 0.8); color: var(--text);
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 0.6rem 0.85rem; font-size: 0.92rem; font-family: inherit;
+    transition: border-color .15s;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--border); text-align: left; font-size: 0.88rem; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  a { color: #8fb4ff; text-decoration: none; }
+  a:hover { color: #b9d0ff; }
+  .empty { color: var(--muted); text-align: center; padding: 3rem 0; font-size: 1.05rem; }
+  .inline { display: inline; }
+  .muted { color: var(--muted); }
+
+  /* ── Футер ──────────────────────────────── */
+  .footer { border-top: 1px solid var(--border); margin-top: 3rem; }
+  .footer-inner {
+    max-width: 1180px; margin: 0 auto; padding: 1.4rem;
+    display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+    color: var(--muted); font-size: 0.85rem;
+  }
+
+  @media (max-width: 720px) {
+    .topbar-inner { gap: 0.8rem; }
+    .nav { order: 3; width: 100%; gap: 1rem; }
+    .page { padding: 1.4rem 1rem 2.5rem; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.9rem; }
+  }
+</style>

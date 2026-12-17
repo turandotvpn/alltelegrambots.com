@@ -1,0 +1,92 @@
+---
+// Вход 2026: оба потока авторизации.
+import Layout from "../../layouts/Layout.astro";
+import { userFromSessionToken, tokenFromCookies } from "../../core/auth/service.js";
+
+const user = await userFromSessionToken(tokenFromCookies(Astro.request.headers.get("cookie")));
+const botUsername = process.env.TELEGRAM_BOT_USERNAME ?? "";
+const error = Astro.url.searchParams.get("error");
+const errText: Record<string, string> = {
+  invalid_signature: "Подпись Telegram недействительна. Попробуйте войти снова.",
+  token_expired: "Ссылка входа устарела (токен одноразовый, живёт 5 минут). Напишите /start боту заново.",
+  missing_token: "Не передан токен входа.",
+  internal: "Внутренняя ошибка. Попробуйте позже.",
+};
+---
+
+<Layout title="Вход — AllTelegramBots">
+  <div style="max-width: 580px; margin: 1.5rem auto;">
+    <h1 class="login-title">Вход в каталог</h1>
+    <p class="muted" style="margin-top:0">Без паролей и email — только Telegram. Вход нужен, чтобы добавлять ботов в каталог.</p>
+
+    {error && (
+      <div class="err-card">⚠ {errText[error] ?? "Ошибка входа."}</div>
+    )}
+
+    {user ? (
+      <div class="card" style="align-items:center; text-align:center">
+        <div class="bot-avatar" style="width:64px;height:64px;border-radius:18px;font-size:1.4rem">
+          {user.photoUrl ? <img src={user.photoUrl} alt="" /> : (user.firstName ?? "U")[0]!.toUpperCase()}
+        </div>
+        <div class="bot-name" style="font-size:1.2rem">Вы уже вошли{user.firstName ? ` как ${user.firstName}` : ""}</div>
+        {user.isAdmin && <span class="badge-editorial">⚙ Права администратора</span>}
+        <a class="btn-open" href="/">На главную →</a>
+      </div>
+    ) : (
+      <>
+        <div class="login-card">
+          <div class="step-num">1</div>
+          <h3>Через виджет на сайте</h3>
+          <p class="muted">Нажмите кнопку Telegram — авторизация в один клик.</p>
+          {botUsername ? (
+            <div class="widget-slot">
+              <script is:inline async src="https://telegram.org/js/telegram-widget.js?22"
+                data-telegram-login={botUsername}
+                data-size="large"
+                data-auth-url="https://alltelegrambots.com/api/auth/telegram"
+                data-request-access="write"></script>
+            </div>
+          ) : (
+            <p class="muted" style="color:var(--red)">Виджет недоступен: не настроен TELEGRAM_BOT_USERNAME.</p>
+          )}
+        </div>
+
+        <div class="login-card">
+          <div class="step-num">2</div>
+          <h3>Через бота</h3>
+          <p class="muted">
+            Откройте <a href={`https://t.me/${botUsername || "allfreetopbot"}`} style="font-family:'JetBrains Mono',monospace">@{botUsername || "allfreetopbot"}</a> в Telegram,
+            отправьте команду <code class="code">/start</code> и нажмите кнопку «Открыть каталог».<br />
+            Ссылка одноразовая, действует 5 минут.
+          </p>
+          <a class="btn-open btn-outline" href={`https://t.me/${botUsername || "allfreetopbot"}`}>Открыть бота ↗</a>
+        </div>
+      </>
+    )}
+  </div>
+</Layout>
+
+<style>
+  .login-title { font-size: 2.2rem; font-weight: 900; letter-spacing: -0.02em; margin-top: 1.5rem; }
+  .login-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 20px;
+    padding: 1.5rem; margin-top: 1.1rem; position: relative;
+    backdrop-filter: blur(14px);
+  }
+  .step-num {
+    position: absolute; top: -14px; left: 20px;
+    width: 32px; height: 32px; border-radius: 10px; background: var(--grad);
+    display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 0.95rem;
+  }
+  .login-card h3 { margin: 0.4rem 0 0.3rem; font-size: 1.1rem; }
+  .login-card p { margin: 0.2rem 0 0.9rem; }
+  .widget-slot { min-height: 46px; }
+  .code {
+    background: rgba(120,145,190,.12); border: 1px solid var(--border);
+    padding: 0.1rem 0.45rem; border-radius: 6px; font-family: "JetBrains Mono", monospace; font-size: 0.85rem;
+  }
+  .err-card {
+    background: rgba(255, 107, 107, 0.09); border: 1px solid rgba(255, 107, 107, 0.35);
+    border-radius: 14px; padding: 1rem 1.2rem; margin: 1.2rem 0; color: #ffb3b3;
+  }
+</style>

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="520" viewBox="0 0 1560 520" role="img" aria-label="AllTelegramBots — Telegram Bot Discovery Engine">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="0.55" stop-color="#101a3a"/>
+      <stop offset="1" stop-color="#0d1430"/>
+    </linearGradient>
+    <radialGradient id="glowCyan" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowViolet" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#a78bfa" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#a78bfa" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="plane" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#67e8f9"/>
+      <stop offset="1" stop-color="#3b82f6"/>
+    </linearGradient>
+    <linearGradient id="planeFold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e3a8a"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <pattern id="dots" width="34" height="34" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.4" fill="#38bdf8" fill-opacity="0.10"/>
+    </pattern>
+  </defs>
+
+  <!-- фон -->
+  <rect width="1560" height="520" fill="url(#bg)"/>
+  <rect width="1560" height="520" fill="url(#dots)"/>
+  <ellipse cx="360" cy="120" rx="520" ry="300" fill="url(#glowViolet)"/>
+  <ellipse cx="1240" cy="420" rx="560" ry="320" fill="url(#glowCyan)"/>
+  <rect x="1.5" y="1.5" width="1557" height="517" rx="18" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="3"/>
+
+  <!-- сеть: узлы и связи -->
+  <g stroke="#38bdf8" stroke-opacity="0.22" stroke-width="2" fill="none">
+    <path d="M120 90 L300 170 L520 80 L760 150"/>
+    <path d="M300 170 L420 330 L640 260"/>
+    <path d="M1100 90 L1320 180 L1470 90"/>
+    <path d="M1320 180 L1420 340 L1180 400"/>
+    <path d="M900 420 L1180 400"/>
+    <path d="M80 380 L260 440 L420 330"/>
+  </g>
+  <g fill="#7dd3fc">
+    <circle cx="120" cy="90" r="7" fill-opacity="0.75"/>
+    <circle cx="300" cy="170" r="10" fill-opacity="0.85"/>
+    <circle cx="520" cy="80" r="6" fill-opacity="0.6"/>
+    <circle cx="760" cy="150" r="8" fill-opacity="0.7"/>
+    <circle cx="420" cy="330" r="9" fill-opacity="0.7"/>
+    <circle cx="640" cy="260" r="6" fill-opacity="0.55"/>
+    <circle cx="1100" cy="90" r="7" fill-opacity="0.7"/>
+    <circle cx="1320" cy="180" r="10" fill-opacity="0.85"/>
+    <circle cx="1470" cy="90" r="6" fill-opacity="0.55"/>
+    <circle cx="1420" cy="340" r="8" fill-opacity="0.7"/>
+    <circle cx="1180" cy="400" r="9" fill-opacity="0.8"/>
+    <circle cx="900" cy="420" r="6" fill-opacity="0.55"/>
+    <circle cx="80" cy="380" r="7" fill-opacity="0.65"/>
+    <circle cx="260" cy="440" r="8" fill-opacity="0.7"/>
+  </g>
+
+  <!-- бумажный самолётик (Telegram-стиль) -->
+  <g transform="translate(160,180) scale(1.15)">
+    <polygon points="0,90 200,0 120,190" fill="url(#plane)"/>
+    <polygon points="82,128 120,190 104,142" fill="url(#planeFold)"/>
+    <polygon points="0,90 82,128 70,66" fill="#93c5fd" fill-opacity="0.55"/>
+  </g>
+
+  <!-- заголовок -->
+  <text x="800" y="255" text-anchor="middle" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="88" font-weight="800" fill="#f8fafc" letter-spacing="1">AllTelegramBots<tspan fill="#22d3ee">.com</tspan></text>
+  <text x="800" y="325" text-anchor="middle" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="34" font-weight="500" fill="#93c5fd" letter-spacing="6">TELEGRAM BOT DISCOVERY ENGINE</text>
+
+  <!-- разделитель с точкой -->
+  <g stroke="#22d3ee" stroke-opacity="0.6" stroke-width="2">
+    <line x1="560" y1="372" x2="752" y2="372"/>
+    <line x1="848" y1="372" x2="1040" y2="372"/>
+  </g>
+  <circle cx="800" cy="372" r="7" fill="#22d3ee"/>
+</svg>

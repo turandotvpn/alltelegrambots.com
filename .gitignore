@@ -1,0 +1,43 @@
+# ── Зависимости и сборка ──
+node_modules/
+dist/
+.astro/
+*.tsbuildinfo
+.vercel/
+.wrangler/
+
+# ── Секреты и окружение (никогда не коммитить) ──
+.env
+.env.*
+!.env.example
+
+# Параметры деплоя: IP сервера, ssh-пользователи (см. .deploy.env.example)
+.deploy.env
+
+# Сессии Telegram (MTProto) — доступ к аккаунту
+*.session
+*.session-journal
+
+# SSH-ключи, если случайно появятся в проекте
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+!*.pub
+
+# ── Логи и временные файлы ──
+*.log
+logs/
+tmp/
+.cache/
+
+# ── Дампы и бэкапы БД ──
+drizzle/*.bak
+*.sql.gz
+*.dump
+
+# ── ОС и редакторы ──
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

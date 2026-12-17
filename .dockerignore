@@ -1,0 +1,15 @@
+# .dockerignore — по docker-optimize.md
+.git
+.gitignore
+node_modules
+dist
+.env
+.env.*
+*.session
+*.session-journal
+*.log
+tests/
+.DS_Store
+README.md
+docker-compose.yml
+drizzle/0000*.sql.bak

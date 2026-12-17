@@ -1,0 +1,41 @@
+{
+  "name": "tbde",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "build": "astro build",
+    "db:migrate": "tsx src/core/db/migrate.ts",
+    "seed:jobs": "tsx src/cli/seed-jobs.ts",
+    "seed:editorial": "tsx src/cli/seed-editorial.ts",
+    "process:approvals": "tsx src/cli/process-approvals.ts",
+    "bot": "tsx src/bot/catalog-bot.ts",
+    "worker": "tsx src/cli/worker.ts",
+    "classify": "tsx src/cli/classify.ts",
+    "stats": "tsx src/cli/stats.ts",
+    "test": "vitest run",
+    "web": "astro dev"
+  },
+  "dependencies": {
+    "@astrojs/node": "^9.5.5",
+    "astro": "^5.16.0",
+    "drizzle-orm": "^0.44.2",
+    "node-telegram-bot-api": "^2.4.0",
+    "pg": "^8.16.0",
+    "telegram": "^2.26.22",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/node-telegram-bot-api": "^0.64.15",
+    "@types/pg": "^8.15.0",
+    "drizzle-kit": "^0.31.4",
+    "tsx": "^4.20.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.1.0"
+  }
+}

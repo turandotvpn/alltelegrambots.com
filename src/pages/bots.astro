@@ -1,0 +1,104 @@
+---
+// Bots table with filters and full-text search.
+import { pool } from "../core/db/index.js";
+
+const url = Astro.url;
+const q = (url.searchParams.get("q") ?? "").trim();
+const status = url.searchParams.get("status") ?? "";
+const category = url.searchParams.get("category") ?? "";
+const page = Math.max(1, Number(url.searchParams.get("page") ?? "1") || 1);
+const perPage = 50;
+
+const params: unknown[] = [];
+const where: string[] = ["1=1"];
+if (q) {
+  params.push(`%${q}%`);
+  where.push(`(username ilike $${params.length} or name ilike $${params.length} or coalesce(about,'') ilike $${params.length} or coalesce(description,'') ilike $${params.length})`);
+}
+if (status) { params.push(status); where.push(`verification_status = $${params.length}`); }
+if (category) { params.push(category); where.push(`category = $${params.length}`); }
+
+const whereSql = where.join(" and ");
+
+const { rows: countRows } = await pool.query(
+  `select count(*)::int as n from bots where ${whereSql}`, params,
+);
+const total = countRows[0]!.n;
+
+const listParams = [...params, perPage, (page - 1) * perPage];
+const { rows: bots } = await pool.query(`
+  select b.username, b.name, b.category, b.language, b.verification_status, b.is_active,
+         (select count(*)::int from bot_sources bs where bs.bot_id = b.id) as source_count,
+         b.first_seen_at, b.last_checked_at
+  from bots b
+  where ${whereSql}
+  order by b.first_seen_at desc
+  limit $${listParams.length - 1} offset $${listParams.length}
+`, listParams);
+
+const { rows: categories } = await pool.query(
+  `select distinct category from bots where category is not null order by category`,
+);
+
+const pages = Math.max(1, Math.ceil(total / perPage));
+
+const fmt = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 16).replace("T", " ") : "—");
+---
+
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>TBDE — Bots</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 2rem; background: #0e1621; color: #e6ecf0; }
+      table { width: 100%; border-collapse: collapse; }
+      td, th { padding: 0.35rem 0.6rem; border-bottom: 1px solid #22303c; text-align: left; font-size: 0.85rem; }
+      input, select, button { background: #17212b; color: #e6ecf0; border: 1px solid #2a3a48; padding: 0.35rem 0.6rem; border-radius: 6px; }
+      a { color: #2ea6ff; text-decoration: none; }
+      .badge { padding: 0.1rem 0.5rem; border-radius: 10px; font-size: 0.75rem; }
+      .bot { background: #14432a; color: #6ee7a0; } .user { background: #3a2e14; color: #f5c26b; }
+      .not_found { background: #3a1414; color: #f87162; } .unknown, .pending { background: #1c2c3a; color: #8ca6b8; }
+      .nav { margin-top: 1rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Bots ({total})</h1>
+    <nav><a href="/">Dashboard</a> · <a href="/bots">Bots</a> · <a href="/sources">Sources</a> · <a href="/jobs">Jobs</a></nav>
+    <form method="get" style="margin: 1rem 0;">
+      <input name="q" value={q} placeholder="search username/name/about" size="30" />
+      <select name="status">
+        <option value="">any status</option>
+        {["bot","user","channel","group","not_found","unknown","pending"].map((s) => (
+          <option value={s} selected={status === s}>{s}</option>
+        ))}
+      </select>
+      <select name="category">
+        <option value="">any category</option>
+        {categories.map((r) => (
+          <option value={r.category} selected={category === r.category}>{r.category}</option>
+        ))}
+      </select>
+      <button>Filter</button>
+    </form>
+    <table>
+      <tr><th>@username</th><th>Name</th><th>Category</th><th>Lang</th><th>Status</th><th>Sources</th><th>First seen</th><th>Checked</th></tr>
+      {bots.map((b) => (
+        <tr>
+          <td><a href={`https://t.me/${b.username}`}>@{b.username}</a></td>
+          <td>{b.name ?? "—"}</td>
+          <td>{b.category ?? "—"}</td>
+          <td>{b.language ?? "—"}</td>
+          <td><span class={`badge ${b.verification_status}`}>{b.verification_status}</span></td>
+          <td>{b.source_count}</td>
+          <td>{fmt(b.first_seen_at)}</td>
+          <td>{fmt(b.last_checked_at)}</td>
+        </tr>
+      ))}
+    </table>
+    <p class="nav">
+      {page > 1 && <a href={`?q=${q}&status=${status}&category=${category}&page=${page - 1}`}>← prev</a>}
+      page {page} / {pages}
+      {page < pages && <a href={`?q=${q}&status=${status}&category=${category}&page=${page + 1}`}>next →</a>}
+    </p>
+  </body>
+</html>

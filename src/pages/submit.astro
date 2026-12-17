@@ -1,0 +1,87 @@
+---
+// Форма добавления бота 2026.
+import Layout from "../layouts/Layout.astro";
+import { pool } from "../core/db/index.js";
+import { userFromSessionToken, tokenFromCookies } from "../core/auth/service.js";
+
+const user = await userFromSessionToken(tokenFromCookies(Astro.request.headers.get("cookie")));
+const { rows: categories } = await pool.query(
+  `select distinct category from bots where category is not null and category <> 'Unknown' order by category`,
+);
+---
+
+<Layout title="Добавить бота — AllTelegramBots" description="Добавьте своего Telegram-бота в открытый каталог. Модерация занимает до 24 часов.">
+  <div style="max-width: 640px; margin: 0 auto;">
+    <h1 class="page-title">Добавить бота в каталог</h1>
+    <p class="muted" style="margin-top:-0.6rem">
+      После отправки заявка попадает на проверку модератору. Бот появится в каталоге после одобрения
+      и успешной проверки через Telegram.
+    </p>
+
+    {!user ? (
+      <div class="card" style="align-items:center; text-align:center; padding:2rem">
+        <div class="bot-avatar" style="width:64px;height:64px;border-radius:18px">🔒</div>
+        <div class="bot-name" style="font-size:1.15rem">Войдите, чтобы добавить бота</div>
+        <p class="muted" style="margin:0">Так мы защищаем каталог от спама.</p>
+        <a class="btn-open" href="/login">Войти через Telegram →</a>
+      </div>
+    ) : (
+      <form id="submitForm" class="card" style="gap:1rem; padding:1.6rem">
+        <label>Username бота *
+          <input name="username" placeholder="my_awesome_bot" required style="width:100%; margin-top:0.3rem" pattern="[a-zA-Z][a-zA-Z0-9_]*[bB][oO][tT]" />
+        </label>
+        <p class="hint">Заканчивается на «bot», 4+ символа: латиница, цифры, подчёркивание.</p>
+
+        <label>Название
+          <input name="name" placeholder="My Awesome Bot" style="width:100%; margin-top:0.3rem" />
+        </label>
+
+        <label>Описание — что делает бот
+          <textarea name="description" rows="4" placeholder="Бот помогает следить за ценами и присылает уведомления, когда…" style="width:100%; margin-top:0.3rem; resize:vertical"></textarea>
+        </label>
+
+        <label>Категория
+          <select name="category" style="width:100%; margin-top:0.3rem">
+            {categories.map((c) => <option value={c.category}>{c.category}</option>)}
+            <option value="Other">Другое</option>
+          </select>
+        </label>
+
+        <button class="btn-open" type="submit" style="padding:0.75rem; font-size:1rem">Отправить на проверку →</button>
+        <div id="result" class="result"></div>
+      </form>
+    )}
+  </div>
+</Layout>
+
+<style>
+  .page-title { font-size: 2rem; font-weight: 900; letter-spacing: -0.02em; margin: 1.2rem 0; }
+  .hint { color: var(--muted); font-size: 0.78rem; margin: 0.3rem 0 0; }
+  label { font-size: 0.9rem; font-weight: 600; color: var(--muted); display: block; }
+  .result { font-size: 0.95rem; min-height: 1.4rem; }
+  .result:empty { min-height: 0; }
+</style>
+
+<script>
+  const form = document.getElementById("submitForm") as HTMLFormElement | null;
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const out = document.getElementById("result")!;
+    out.textContent = "Отправляем…";
+    try {
+      const res = await fetch("/api/submissions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(Object.fromEntries(fd.entries())),
+      });
+      const data = await res.json();
+      out.textContent = res.ok
+        ? `✅ Заявка #${data.submissionId} принята! После модерации бот появится в каталоге.`
+        : `❌ ${data.error}`;
+      if (res.ok) form.reset();
+    } catch {
+      out.textContent = "❌ Сеть недоступна, попробуйте позже.";
+    }
+  });
+</script>

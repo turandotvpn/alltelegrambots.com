@@ -1,0 +1,146 @@
+---
+// Страница бота 2026: hero с аватаром, чипы, описание, источники, похожие боты.
+import Layout from "../../layouts/Layout.astro";
+import { pool } from "../../core/db/index.js";
+import { avatarUrl, initials, displayName, cleanDescription } from "../../lib/bot-card.ts";
+
+const username = Astro.params.username?.toLowerCase() ?? "";
+const { rows } = await pool.query(`
+  select b.*,
+    (select json_agg(json_build_object('source', s.name, 'url', bs.source_url))
+     from bot_sources bs join sources s on s.id = bs.source_id where bs.bot_id = b.id) as sources
+  from bots b where b.username = $1 and b.verification_status = 'bot'
+`, [username]);
+
+const bot = rows[0];
+const fmt = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : null);
+
+let related: Array<{ username: string; name: string | null }> = [];
+if (bot?.category && bot.category !== "Unknown") {
+  const r = await pool.query(
+    `select username, name from bots where verification_status='bot' and category = $1 and username <> $2 order by id desc limit 6`,
+    [bot.category, username],
+  );
+  related = r.rows;
+}
+---
+
+<Layout title={bot ? `@${username} — ${displayName(bot.name, username)} | AllTelegramBots` : "Бот не найден — AllTelegramBots"} description={bot ? cleanDescription(bot.description ?? bot.about, username) : undefined}>
+  {bot ? (
+    <>
+      <section class="bot-hero">
+        <div class="hero-avatar">
+          <img src={avatarUrl(username)} alt="" onerror={`this.remove(); this.parentElement.textContent='${initials(displayName(bot.name, username))}';`} />
+        </div>
+        <div class="hero-info">
+          <div class="hero-badges">
+            {bot.is_editorial && <span class="badge-editorial">★ Выбор редакции</span>}
+            <span class="badge ok">✓ проверен через Telegram</span>
+          </div>
+          <h1 class="hero-name">{displayName(bot.name, username)}</h1>
+          <div class="hero-username">@{username}</div>
+          <div class="hero-chips">
+            {bot.category && bot.category !== "Unknown" && <a class="chip cat" href={`/catalog?category=${encodeURIComponent(bot.category)}`}>{bot.category}</a>}
+            {bot.language && <span class="chip">{bot.language}</span>}
+            {bot.telegram_id && <span class="chip mono">id: {bot.telegram_id}</span>}
+            {fmt(bot.first_seen_at) && <span class="chip">в каталоге с {fmt(bot.first_seen_at)}</span>}
+          </div>
+        </div>
+        <a class="btn-open btn-hero" href={`https://t.me/${username}`}>
+          Открыть в Telegram
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.17 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/></svg>
+        </a>
+      </section>
+
+      <section class="bot-body">
+        <div class="desc-block">
+          <h2 class="section">О боте</h2>
+          <p class="desc-text">{cleanDescription(bot.description ?? bot.about, username) || "Описание не указано. Откройте бота в Telegram, чтобы узнать больше."}</p>
+        </div>
+
+        {bot.sources?.length > 0 && (
+          <div class="sources-block">
+            <h2 class="section">Где найден</h2>
+            <div class="sources">
+              {bot.sources.map((s: { source: string; url: string }) => (
+                s.url?.startsWith("http")
+                  ? <a class="chip" href={s.url} rel="nofollow">{s.source}</a>
+                  : <span class="chip">{s.source}</span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {related.length > 0 && (
+          <div class="related-block">
+            <h2 class="section">Похожие боты <span class="section-count">в разделе «{bot.category}»</span></h2>
+            <div class="related-grid">
+              {related.map((r) => (
+                <a class="related-card" href={`/bot/${r.username}`}>
+                  <div class="bot-avatar sm">
+                    <img src={avatarUrl(r.username)} alt="" loading="lazy" onerror={`this.remove(); this.parentElement.textContent='${initials(displayName(r.name, r.username))}';`} />
+                  </div>
+                  <div>
+                    <div class="bot-name">{displayName(r.name, r.username)}</div>
+                    <div class="bot-username">@{r.username}</div>
+                  </div>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+    </>
+  ) : (
+    <div class="empty">
+      Бот <span class="mono">@{username}</span> не найден в каталоге или ещё не подтверждён.<br />
+      <a class="btn-cta" style="display:inline-flex;margin-top:1rem" href="/submit">Добавить этого бота →</a>
+    </div>
+  )}
+</Layout>
+
+<style>
+  .bot-hero {
+    display: flex; align-items: center; gap: 1.6rem; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 22px;
+    padding: 1.8rem; margin: 1rem 0 2rem;
+    backdrop-filter: blur(16px);
+  }
+  .bot-hero.editorial { border-color: rgba(255,201,92,.35); }
+  .hero-avatar {
+    width: 96px; height: 96px; border-radius: 24px; flex-shrink: 0;
+    background: var(--grad); display: grid; place-items: center;
+    font-size: 2rem; font-weight: 900; color: #fff;
+    box-shadow: 0 8px 32px rgba(110, 90, 255, 0.4);
+  }
+  .hero-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+  .hero-info { flex: 1; min-width: 240px; }
+  .hero-badges { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+  .badge.ok { color: var(--green); border-color: rgba(67, 232, 141, 0.3); background: rgba(67,232,141,.08); }
+  .hero-name { font-size: 1.9rem; font-weight: 900; letter-spacing: -0.02em; margin: 0; line-height: 1.15; }
+  .hero-username { color: var(--muted); font-family: "JetBrains Mono", monospace; font-size: 0.95rem; margin-top: 0.2rem; }
+  .hero-chips { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.9rem; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 0.3rem;
+    background: rgba(120,145,190,0.1); border: 1px solid var(--border);
+    border-radius: 999px; padding: 0.28rem 0.75rem; font-size: 0.82rem; color: var(--muted);
+    text-decoration: none;
+  }
+  .chip.cat { color: #9db4ff; border-color: rgba(120,165,255,.3); }
+  .chip.mono { font-family: "JetBrains Mono", monospace; font-size: 0.76rem; }
+  .btn-hero { padding: 0.8rem 1.6rem; font-size: 1rem; border-radius: 14px; }
+
+  .bot-body { display: grid; gap: 2rem; }
+  .desc-text { color: var(--text); font-size: 1.05rem; line-height: 1.7; max-width: 760px; }
+  .sources { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+  .related-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0.8rem; }
+  .related-card {
+    display: flex; gap: 0.7rem; align-items: center;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 0.8rem; text-decoration: none; transition: border-color .15s, transform .15s;
+  }
+  .related-card:hover { border-color: var(--border-bright); transform: translateY(-2px); }
+  .bot-avatar.sm { width: 42px; height: 42px; border-radius: 12px; font-size: 0.9rem; }
+  .mono { font-family: "JetBrains Mono", monospace; }
+</style>

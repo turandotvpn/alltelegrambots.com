@@ -1,0 +1,40 @@
+---
+// Sources with measured productivity: unique verified bots per source.
+import { pool } from "../core/db/index.js";
+
+const { rows: sources } = await pool.query(`
+  select s.id, s.name, s.type, s.status, s.last_crawled_at,
+    (select count(distinct bs.bot_id)::int from bot_sources bs where bs.source_id = s.id) as bots,
+    (select count(*)::int from discovery_jobs j where j.source_id = s.id and j.status = 'failed') as failed_jobs,
+    s.stats
+  from sources s order by s.name
+`);
+pool; // connection stays pooled for SSR reuse
+const fmt = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 16).replace("T", " ") : "—");
+---
+
+<html>
+  <head>
+    <meta charset="utf-8" /><title>TBDE — Sources</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 2rem; background: #0e1621; color: #e6ecf0; }
+      table { width: 100%; border-collapse: collapse; }
+      td, th { padding: 0.4rem 0.6rem; border-bottom: 1px solid #22303c; text-align: left; font-size: 0.9rem; }
+      a { color: #2ea6ff; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <h1>Sources</h1>
+    <nav><a href="/">Dashboard</a> · <a href="/bots">Bots</a> · <a href="/sources">Sources</a> · <a href="/jobs">Jobs</a></nav>
+    <table>
+      <tr><th>Name</th><th>Type</th><th>Status</th><th>Unique bots</th><th>Failed jobs</th><th>Last crawl</th></tr>
+      {sources.map((s) => (
+        <tr>
+          <td>{s.name}</td><td>{s.type}</td><td>{s.status}</td>
+          <td>{s.bots}</td><td>{s.failed_jobs > 0 ? <span style="color:#f87162">{s.failed_jobs}</span> : 0}</td>
+          <td>{fmt(s.last_crawled_at)}</td>
+        </tr>
+      ))}
+    </table>
+  </body>
+</html>

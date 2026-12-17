@@ -1,0 +1,103 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tbde
+      POSTGRES_PASSWORD: tbde
+      POSTGRES_DB: tbde
+    ports:
+      - "127.0.0.1:5437:5432"   # локально, не наружу (docker-optimize.md)
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tbde"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { memory: 512m }
+    command: >
+      postgres -c shared_buffers=128MB -c max_connections=30
+               -c work_mem=4MB -c effective_cache_size=256MB
+
+  migrate:
+    build: .
+    command: npm run db:migrate
+    environment:
+      DATABASE_URL: postgres://tbde:tbde@postgres:5432/tbde
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    deploy:
+      resources:
+        limits: { memory: 256m }
+
+  web:
+    build: .
+    command: npm run web -- --host 0.0.0.0 --port 4321
+    environment:
+      DATABASE_URL: postgres://tbde:tbde@postgres:5432/tbde
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      BOT_SHARED_SECRET: ${BOT_SHARED_SECRET:-}
+      ADMIN_TELEGRAM_IDS: ${ADMIN_TELEGRAM_IDS:-}
+      APP_URL: ${APP_URL:-http://localhost:4321}
+      APP_DOMAIN: ${APP_DOMAIN:-}
+      NODE_OPTIONS: --max-old-space-size=432
+    ports:
+      - "127.0.0.1:4321:4321"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "0.50"
+
+  worker:
+    build: .
+    command: npm run worker
+    environment:
+      DATABASE_URL: postgres://tbde:tbde@postgres:5432/tbde
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:-}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:-}
+      TELEGRAM_SESSION: ${TELEGRAM_SESSION:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      VERIFY_CONCURRENCY: ${VERIFY_CONCURRENCY:-4}
+      CRAWL_DELAY_MS: ${CRAWL_DELAY_MS:-1000}
+      LOOP: ${LOOP:-0}
+      NODE_OPTIONS: --max-old-space-size=432
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "0.50"
+
+  bot:
+    build: .
+    command: npm run bot
+    environment:
+      DATABASE_URL: postgres://tbde:tbde@postgres:5432/tbde
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      BOT_SHARED_SECRET: ${BOT_SHARED_SECRET:-}
+      APP_URL: ${APP_URL:-http://localhost:4321}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.30"
+
+volumes:
+  pgdata:

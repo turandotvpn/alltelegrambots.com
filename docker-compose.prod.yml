@@ -1,0 +1,138 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tbde
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-tbde_prod_change_me}
+      POSTGRES_DB: tbde
+    # наружу не торчит — доступ только из docker-сети
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tbde"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { memory: 256m }
+    command: >
+      postgres -c shared_buffers=64MB -c max_connections=20
+               -c work_mem=2MB -c effective_cache_size=128MB
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  migrate:
+    build: .
+    command: npx tsx src/core/db/migrate.ts
+    environment:
+      DATABASE_URL: postgres://tbde:${DB_PASSWORD:-tbde_prod_change_me}@postgres:5432/tbde
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    deploy:
+      resources:
+        limits: { memory: 192m }
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "2" }
+
+  web:
+    build: .
+    extra_hosts:
+      - "t.me:149.154.167.220"
+      - "api.telegram.org:149.154.167.220"
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://tbde:${DB_PASSWORD:-tbde_prod_change_me}@postgres:5432/tbde
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      BOT_SHARED_SECRET: ${BOT_SHARED_SECRET}
+      ADMIN_TELEGRAM_IDS: ${ADMIN_TELEGRAM_IDS}
+      APP_URL: ${APP_URL}
+      APP_DOMAIN: ${APP_DOMAIN}
+      NODE_OPTIONS: --max-old-space-size=192
+      PORT: 4321
+    ports:
+      - "127.0.0.1:3001:4321"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.30"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  bot:
+    build: .
+    # HEALTHCHECK из Dockerfile проверяет HTTP :4321 — у бота его нет.
+    # Реальный health = процесс жив и polling не упал (restart: unless-stopped ловит падения).
+    healthcheck:
+      disable: true
+    command: npx tsx src/bot/catalog-bot.ts
+    restart: unless-stopped
+    # api.telegram.org резолвится в заблокированную подсеть 149.154.166.x на этом хостинге;
+    # 149.154.167.220 (тот же DC) доступен — фиксируем через extra_hosts
+    extra_hosts:
+      - "api.telegram.org:149.154.167.220"
+    environment:
+      DATABASE_URL: postgres://tbde:${DB_PASSWORD:-tbde_prod_change_me}@postgres:5432/tbde
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      BOT_SHARED_SECRET: ${BOT_SHARED_SECRET}
+      APP_URL: ${APP_URL}
+      NODE_OPTIONS: --max-old-space-size=96
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.20"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  worker:
+    build: .
+    # t.me и api.telegram.org резолвятся в заблокированную на хостинге подсеть
+    # 149.154.166-167.x; рабочий узел DC — 149.154.167.220 (проверено живым curl)
+    extra_hosts:
+      - "t.me:149.154.167.220"
+      - "telegram.me:149.154.167.220"
+      - "api.telegram.org:149.154.167.220"
+    healthcheck:
+      disable: true
+    command: npx tsx src/cli/worker.ts
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://tbde:${DB_PASSWORD:-tbde_prod_change_me}@postgres:5432/tbde
+      TELEGRAM_API_ID: ${TELEGRAM_API_ID:-}
+      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH:-}
+      TELEGRAM_SESSION: ${TELEGRAM_SESSION:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      VERIFY_CONCURRENCY: 4
+      CRAWL_DELAY_MS: 1000
+      LOOP: "1"
+      NODE_OPTIONS: --max-old-space-size=128
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          memory: 192m
+          cpus: "0.25"
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  pgdata:

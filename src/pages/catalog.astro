@@ -1,0 +1,115 @@
+---
+// Каталог 2026: поиск, фильтры, редакционные пики сверху, пагинация.
+import Layout from "../layouts/Layout.astro";
+import { pool } from "../core/db/index.js";
+import { avatarUrl, initials, displayName, cleanDescription } from "../lib/bot-card.ts";
+
+const url = Astro.url;
+const q = (url.searchParams.get("q") ?? "").trim();
+const category = url.searchParams.get("category") ?? "";
+const lang = url.searchParams.get("lang") ?? "";
+const editorial = url.searchParams.get("editorial") === "1";
+const page = Math.max(1, Number(url.searchParams.get("page") ?? "1") || 1);
+const perPage = 24;
+
+const params: unknown[] = [];
+const where: string[] = ["verification_status = 'bot'"];
+if (editorial) where.push("is_editorial = true");
+if (q) { params.push(`%${q}%`); where.push(`(username ilike $${params.length} or coalesce(name,'') ilike $${params.length} or coalesce(description,'') ilike $${params.length} or coalesce(about,'') ilike $${params.length})`); }
+if (category) { params.push(category); where.push(`category = $${params.length}`); }
+if (lang) { params.push(lang); where.push(`language = $${params.length}`); }
+const whereSql = where.join(" and ");
+
+const { rows: cnt } = await pool.query(`select count(*)::int as n from bots where ${whereSql}`, params);
+const total = cnt[0]!.n;
+const { rows: bots } = await pool.query(`
+  select username, name, coalesce(description, about, '') as descr, category, language, is_editorial
+  from bots where ${whereSql}
+  order by is_editorial desc, id desc
+  limit ${perPage} offset ${(page - 1) * perPage}
+`, params);
+
+const { rows: categories } = await pool.query(
+  `select distinct category from bots where verification_status='bot' and category is not null and category <> 'Unknown' order by category`,
+);
+const { rows: langs } = await pool.query(
+  `select distinct language from bots where verification_status='bot' and language is not null order by language`,
+);
+const pages = Math.max(1, Math.ceil(total / perPage));
+const qs = (p: number) => `?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}&lang=${encodeURIComponent(lang)}${editorial ? "&editorial=1" : ""}&page=${p}`;
+---
+
+<Layout title={`Каталог ботов — AllTelegramBots`} description={`Поиск по ${total} проверенным Telegram-ботам`}>
+  <h1 class="page-title">Каталог <span class="muted">· {total.toLocaleString("ru-RU")}</span></h1>
+
+  <form class="filters" method="get">
+    <input class="search" name="q" value={q} placeholder="🔍 Поиск: название, @username, описание…" />
+    <select name="category">
+      <option value="">Все категории</option>
+      {categories.map((c) => <option value={c.category} selected={category === c.category}>{c.category}</option>)}
+    </select>
+    <select name="lang">
+      <option value="">Все языки</option>
+      {langs.map((l) => <option value={l.language} selected={lang === l.language}>{l.language}</option>)}
+    </select>
+    <label class="switch-label">
+      <input type="checkbox" name="editorial" value="1" checked={editorial} />
+      ⭐ только выбор редакции
+    </label>
+    <button class="btn-cta" type="submit">Найти</button>
+  </form>
+
+  {bots.length === 0 && (
+    <div class="empty">Ничего не найдено.<br /><span class="muted">Попробуйте другой запрос или <a href="/submit">добавьте этого бота</a>.</span></div>
+  )}
+
+  <div class="grid">
+    {bots.map((b) => (
+      <article class={`card reveal ${b.is_editorial ? "editorial" : ""}`}>
+        <div class="bot-row">
+          <div class="bot-avatar">
+            <img src={avatarUrl(b.username)} alt="" loading="lazy" onerror={`this.remove(); this.parentElement.textContent='${initials(displayName(b.name, b.username))}';`} />
+          </div>
+          <div>
+            <div class="bot-name">{displayName(b.name, b.username)}</div>
+            <div class="bot-username">@{b.username}</div>
+          </div>
+        </div>
+        <p class="desc">{cleanDescription(b.descr, b.username) || "Описание не указано."}</p>
+        <div class="meta">
+          {b.is_editorial && <span class="badge-editorial">★ Редакция</span>}
+          {b.category && b.category !== "Unknown" && <a class="badge cat" href={`/catalog?category=${encodeURIComponent(b.category)}`}>{b.category}</a>}
+          {b.language && <span class="badge">{b.language}</span>}
+        </div>
+        <a class="btn-open" href={`https://t.me/${b.username}`}>Открыть в Telegram ↗</a>
+      </article>
+    ))}
+  </div>
+
+  {pages > 1 && (
+    <nav class="pager">
+      {page > 1 && <a class="pg" href={qs(page - 1)}>← Назад</a>}
+      <span class="muted">Страница {page} из {pages}</span>
+      {page < pages && <a class="pg" href={qs(page + 1)}>Вперёд →</a>}
+    </nav>
+  )}
+</Layout>
+
+<style>
+  .page-title { font-size: 2rem; font-weight: 900; letter-spacing: -0.02em; margin: 0.6rem 0 1.2rem; }
+  .filters { display: flex; gap: 0.7rem; flex-wrap: wrap; align-items: center; margin-bottom: 1.6rem; }
+  .search { flex: 1; min-width: 220px; }
+  .switch-label {
+    display: inline-flex; align-items: center; gap: 0.45rem;
+    color: var(--gold); font-size: 0.88rem; font-weight: 600; cursor: pointer;
+    background: rgba(255,201,92,0.08); border: 1px solid rgba(255,201,92,0.3);
+    padding: 0.45rem 0.8rem; border-radius: var(--radius-sm);
+  }
+  .switch-label input { accent-color: var(--gold); }
+  .pager { display: flex; align-items: center; justify-content: center; gap: 1.2rem; margin-top: 2rem; }
+  .pg {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 0.5rem 1rem; color: var(--text); font-weight: 600; font-size: 0.9rem;
+  }
+  .pg:hover { border-color: var(--border-bright); }
+</style>
